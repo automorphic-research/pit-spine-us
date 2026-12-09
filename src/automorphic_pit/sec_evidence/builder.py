@@ -454,7 +454,7 @@ def build_sec_evidence_dataset(
     csv_path = Path(output_csv).resolve()
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     with csv_path.open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=list(CSV_FIELDS))
+        writer = csv.DictWriter(fh, fieldnames=list(CSV_FIELDS), lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 

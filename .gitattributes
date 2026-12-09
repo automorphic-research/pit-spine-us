@@ -1,0 +1,8 @@
+# Enforce deterministic LF line endings for cross-platform SHA-256 verification
+*.csv text eol=lf
+*.json text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.toml text eol=lf
+*.parquet binary

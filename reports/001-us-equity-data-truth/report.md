@@ -4,7 +4,7 @@
 > **Date**: 2026-12-08  
 > **License**: CC BY 4.0  
 > **Reproduce**: `python reports/001-us-equity-data-truth/reproduce.py`  
-> **Evidence Manifest**: `datasets/manifest.json` (`us_sec_evidence.csv` SHA-256 `f8abff4f1f1cff685bfecaa7de1db0e187c72d09a18a54dabd5611ddc6a3fa4a`)
+> **Evidence Manifest**: `datasets/manifest.json` (`us_sec_evidence.csv` SHA-256 `af69f53252d39150c07032d6ed6245b1ddadb56813801beb299d18a4fb95e7a6`)
 
 ---
 

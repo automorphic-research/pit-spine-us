@@ -6,8 +6,8 @@
   "clean_room_guarantee": "Rebuilt solely from public SEC EDGAR JSON endpoints; zero third-party commercial price/exchange data included; exchange_last_trading_date explicitly marked unknown.",
   "artifacts": {
     "us_sec_evidence.csv": {
-      "bytes": 8143,
-      "sha256": "f8abff4f1f1cff685bfecaa7de1db0e187c72d09a18a54dabd5611ddc6a3fa4a",
+      "bytes": 8124,
+      "sha256": "af69f53252d39150c07032d6ed6245b1ddadb56813801beb299d18a4fb95e7a6",
       "rows": 18
     },
     "us_sec_evidence.parquet": {
