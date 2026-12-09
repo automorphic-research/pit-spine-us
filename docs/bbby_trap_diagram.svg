@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 380" width="920" height="380" role="img" aria-label="BBBY Double-Trap: Bare-Ticker Stitching vs Automorphic PIT Audit">
+  <defs>
+    <style>
+      .bg { fill: #0a0e15; }
+      .panel { fill: #101723; stroke: #243146; stroke-width: 1.5; rx: 12; }
+      .panel-red { fill: #191217; stroke: #7f2d34; stroke-width: 1.5; rx: 10; }
+      .panel-green { fill: #0f1b17; stroke: #256847; stroke-width: 1.5; rx: 10; }
+      .title { font: 700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #eef3f9; }
+      .sub { font: 400 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #93a3b8; }
+      .h3-red { font: 700 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #f87171; }
+      .h3-green { font: 700 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #4ade80; }
+      .mono { font: 500 12px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #dbe4f0; }
+      .mono-dim { font: 400 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #8fa0b5; }
+      .gold { font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #c8a96a; }
+      .pill-red { fill: #3b151a; stroke: #f87171; stroke-width: 1; }
+      .pill-green { fill: #123324; stroke: #4ade80; stroke-width: 1; }
+    </style>
+  </defs>
+
+  <rect width="920" height="380" rx="14" class="bg"/>
+  <rect x="1" y="1" width="918" height="378" rx="14" fill="none" stroke="#222d40" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="28" y="38" class="title">The BBBY Double-Trap: Why Bare-Ticker Joins Silently Corrupt Backtests</text>
+  <text x="28" y="58" class="sub">Primary-source SEC EDGAR evidence verified live from data.sec.gov · Automorphic Research (pit-spine-us v0.1.0)</text>
+
+  <!-- Left panel: Naive Bare-Ticker Pipeline -->
+  <rect x="28" y="78" width="416" height="274" class="panel-red"/>
+  <text x="48" y="106" class="h3-red">✕ Naive Pipeline (Bare Ticker Join: ticker == "BBBY")</text>
+
+  <!-- Stitched broken timeline -->
+  <line x1="56" y1="158" x2="414" y2="158" stroke="#f87171" stroke-width="3" stroke-dasharray="6 4"/>
+  <circle cx="76" cy="158" r="6" fill="#f87171"/>
+  <circle cx="222" cy="158" r="7" fill="#0a0e15" stroke="#f87171" stroke-width="3"/>
+  <circle cx="388" cy="158" r="6" fill="#f87171"/>
+
+  <text x="52" y="138" class="mono">2020–2023</text>
+  <text x="176" y="138" class="mono" fill="#f87171">SILENT STITCH!</text>
+  <text x="336" y="138" class="mono">2025–2026</text>
+
+  <text x="52" y="182" class="mono-dim">Legacy Bed Bath &amp; Beyond</text>
+  <text x="52" y="198" class="mono-dim">(Bankrupt retailer, 25-NSE)</text>
+  <text x="258" y="182" class="mono-dim">Overstock → Beyond →</text>
+  <text x="258" y="198" class="mono-dim">New BBBY → NXH (2026)</text>
+
+  <rect x="48" y="220" width="376" height="114" rx="8" fill="#120b0e" stroke="#4a1e24"/>
+  <text x="64" y="244" class="mono" fill="#fca5a5">Failure Modes Missed by Naive Scripts:</text>
+  <text x="64" y="266" class="mono-dim">1. Merges two unrelated SEC corporations into 1 curve.</text>
+  <text x="64" y="286" class="mono-dim">2. Static SEC company_tickers.json cannot even see</text>
+  <text x="64" y="303" class="mono-dim">   BBBY in late 2026 (renamed again to ticker NXH).</text>
+  <text x="64" y="323" class="mono" fill="#f87171">Result: Silent corrupted backtest (exit code 0!)</text>
+
+  <!-- Right panel: Automorphic PIT Fail-Closed Gate -->
+  <rect x="472" y="78" width="420" height="274" class="panel-green"/>
+  <text x="492" y="106" class="h3-green">✓ Automorphic PIT (Three-Layer Identity Audit)</text>
+
+  <!-- Entity A card -->
+  <rect x="492" y="122" width="380" height="62" rx="8" fill="#0c131d" stroke="#2d4059"/>
+  <text x="506" y="143" class="gold">CIK 0000886158 · Predecessor (Deregistered)</text>
+  <text x="506" y="161" class="mono">20230930-DK-Butterfly-1, Inc. (f/k/a BBBY)</text>
+  <text x="506" y="176" class="mono-dim">Form 25-NSE · 2023-07-10 · 0001354457-23-000478</text>
+
+  <!-- Entity B card -->
+  <rect x="492" y="194" width="380" height="66" rx="8" fill="#0c131d" stroke="#2d4059"/>
+  <text x="506" y="215" class="gold">CIK 0001130713 · Separate Successor Entity</text>
+  <text x="506" y="233" class="mono">NEIGHBORHOOD INTELLIGENCE, INC. (NXH)</text>
+  <text x="506" y="249" class="mono-dim">8-K Item 5.03 · 2025-08-22 · 0001140361-25-032363</text>
+
+  <!-- Verdict strip -->
+  <rect x="492" y="272" width="380" height="62" rx="8" fill="#0a1612" stroke="#256847"/>
+  <rect x="506" y="284" width="122" height="22" rx="5" class="pill-red"/>
+  <text x="515" y="299" class="mono" fill="#fca5a5">FAIL · exit 1</text>
+  <text x="640" y="299" class="mono">BBBY / DELL / ARM blocked</text>
+
+  <rect x="506" y="310" width="122" height="18" rx="4" class="pill-green"/>
+  <text x="515" y="323" class="mono-dim" fill="#86efac">PASS · exit 0</text>
+  <text x="640" y="323" class="mono-dim">FB→META / GPS→GAP / SQ→XYZ</text>
+</svg>

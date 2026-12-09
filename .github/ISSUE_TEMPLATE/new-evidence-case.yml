@@ -1,0 +1,41 @@
+name: Submit SEC Evidence Case (Ticker Reuse / Delisting / Rename Control)
+description: Propose a new clean-room primary-source US equity case for datasets/us_sec_evidence.csv.
+title: "[Evidence]: <TICKER> — <short summary>"
+labels: ["evidence", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Submit verifiable **public-domain SEC EDGAR** evidence only. Do **not** paste proprietary vendor data (CRSP, Bloomberg, Refinitiv, etc.).
+  - type: dropdown
+    id: case_type
+    attributes:
+      label: Case Type
+      options:
+        - ticker_reuse_clash (two distinct CIKs sharing a ticker)
+        - deregistration_termination (major Form 25-NSE / Form 15 delisted sentinel)
+        - legitimate_rename_control (same CIK changing ticker/name — must NOT trigger clash)
+    validations:
+      required: true
+  - type: input
+    id: ticker
+    attributes:
+      label: Ticker Symbol
+      placeholder: e.g., BBBY
+    validations:
+      required: true
+  - type: textarea
+    id: sec_anchors
+    attributes:
+      label: SEC CIK(s), Key Form(s), Filing Date(s), and Accession Number(s)
+      description: Provide exact clickable sec.gov filing URLs or CIK + Accession numbers for every registrant involved.
+      placeholder: |
+        Predecessor: CIK 0000886158 | Form 25-NSE | 2023-07-10 | Accession 0001354457-23-000478
+        Successor:   CIK 0001130713 | Form 8-K    | 2025-08-22 | Accession 0001140361-25-032363
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Why This Case Matters for PIT Backtesting
+      placeholder: Describe the failure mode or false-positive trap this case prevents.

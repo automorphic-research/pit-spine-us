@@ -1,0 +1,24 @@
+name: Bug Report / False Positive / False Negative
+description: Report an auditor bug, false positive on a legitimate corporate action, or missed PIT defect.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Include expected verdict (PASS / WARN / ABSTAIN / FAIL) vs. actual verdict.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproducible Example
+      description: Paste a small synthetic CSV snippet or command that reproduces the issue (do NOT include confidential proprietary data).
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: e.g., Python 3.12, pandas 2.2.3, OS (Windows/macOS/Linux), automorphic-pit 0.1.0

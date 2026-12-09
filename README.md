@@ -1,9 +1,17 @@
 # `automorphic-pit` (`pit-spine-us`)
 
+[![CI](https://github.com/automorphic-research/pit-spine-us/actions/workflows/ci.yml/badge.svg)](https://github.com/automorphic-research/pit-spine-us/actions/workflows/ci.yml)
+[![Hugging Face Dataset](https://img.shields.io/badge/Hugging%20Face-us--pit--sec--evidence-ffd21e?logo=huggingface&logoColor=000)](https://huggingface.co/datasets/automorphic-research/us-pit-sec-evidence)
+[![Python 3.10–3.13](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-3776ab)](https://github.com/automorphic-research/pit-spine-us/blob/main/pyproject.toml)
+[![Code License: MIT](https://img.shields.io/badge/code-MIT-2ea043)](./LICENSE)
+[![Data License: CC BY 4.0](https://img.shields.io/badge/data-CC%20BY%204.0-0969da)](./DATA_LICENSE)
+
 **Fail-closed US equity point-in-time (PIT) and ticker-reuse identity auditor — with a clean-room SEC EDGAR public evidence registry and a zero-dependency read-only MCP server for AI research agents.**
 
-> Built by **[Automorphic Research](https://github.com/automorphic-research)** (得一研究)  
+> Built by **[Automorphic Research](https://automorphic-research.github.io)** (得一研究) · [GitHub Org](https://github.com/automorphic-research) · [Hugging Face Dataset](https://huggingface.co/datasets/automorphic-research/us-pit-sec-evidence)  
 > **Code License**: `MIT` · **Public Evidence Data & Reports License**: `CC BY 4.0` (commercial & institutional use permitted with attribution)
+
+![The BBBY Double-Trap: Bare-Ticker Stitching vs Automorphic PIT](./docs/bbby_trap_diagram.svg)
 
 ---
 

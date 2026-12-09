@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+title: "Automorphic PIT (pit-spine-us): Fail-Closed US Equity Point-in-Time and Entity Identity Auditor"
+message: "If you use this software or its clean-room SEC EDGAR evidence dataset in research or production backtest audits, please cite it as below."
+type: software
+authors:
+  - name: "Automorphic Research"
+    website: "https://automorphic-research.github.io"
+    email: "automorphic.ops@gmail.com"
+repository-code: "https://github.com/automorphic-research/pit-spine-us"
+url: "https://automorphic-research.github.io"
+abstract: "Fail-closed US equity point-in-time (PIT) and ticker-reuse identity auditor with a clean-room SEC EDGAR public evidence registry (CC BY 4.0) and a zero-dependency read-only MCP server for AI research agents."
+keywords:
+  - quantitative-finance
+  - point-in-time
+  - survivorship-bias
+  - ticker-reuse
+  - sec-edgar
+  - backtesting
+  - model-context-protocol
+license: MIT
+version: "0.1.0"
+date-released: "2026-12-09"
