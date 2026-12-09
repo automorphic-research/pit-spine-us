@@ -1,0 +1,13 @@
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+The curated evidence tables, dataset manifests, and written research reports in
+`datasets/`, `src/automorphic_pit/data/`, and `reports/` are licensed under
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+Underlying U.S. SEC EDGAR public filings and factual metadata are sourced
+directly from official public SEC endpoints. Nothing in this license restricts
+underlying public-domain facts. Commercial and institutional use is explicitly
+permitted with attribution.
+
+Attribution format:
+"Automorphic Research (automorphic-research/pit-spine-us), CC BY 4.0"

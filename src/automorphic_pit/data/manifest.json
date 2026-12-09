@@ -1,0 +1,19 @@
+{
+  "schema": "automorphic_sec_evidence_manifest_v1",
+  "generated_utc": "2026-12-08T08:31:21+00:00",
+  "license": "CC BY 4.0",
+  "source_authority": "U.S. SEC EDGAR Official Public Submissions API (data.sec.gov)",
+  "clean_room_guarantee": "Rebuilt solely from public SEC EDGAR JSON endpoints; zero third-party commercial price/exchange data included; exchange_last_trading_date explicitly marked unknown.",
+  "artifacts": {
+    "us_sec_evidence.csv": {
+      "bytes": 8143,
+      "sha256": "f8abff4f1f1cff685bfecaa7de1db0e187c72d09a18a54dabd5611ddc6a3fa4a",
+      "rows": 18
+    },
+    "us_sec_evidence.parquet": {
+      "bytes": 17064,
+      "sha256": "9f03609b6da69bb6c54ca470771c2ec686b7609ba3bd84b8b17a455dd235a2c8",
+      "rows": 18
+    }
+  }
+}
