@@ -1,6 +1,7 @@
 # `automorphic-pit` (`pit-spine-us`)
 
 [![CI](https://github.com/automorphic-research/pit-spine-us/actions/workflows/ci.yml/badge.svg)](https://github.com/automorphic-research/pit-spine-us/actions/workflows/ci.yml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25014069.svg)](https://doi.org/10.5281/zenodo.25014069)
 [![Hugging Face Dataset](https://img.shields.io/badge/Hugging%20Face-us--pit--sec--evidence-ffd21e?logo=huggingface&logoColor=000)](https://huggingface.co/datasets/automorphic-research/us-pit-sec-evidence)
 [![Python 3.10–3.13](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-3776ab)](https://github.com/automorphic-research/pit-spine-us/blob/main/pyproject.toml)
 [![Code License: MIT](https://img.shields.io/badge/code-MIT-2ea043)](./LICENSE)
