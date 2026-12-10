@@ -1,11 +1,11 @@
 """Bi-temporal causality and SEC EDGAR dissemination-lag auditor.
 
-Checks fundamental or event tables for:
-  1. Missing or null `available_at` provenance (fail-closed ABSTAIN / FAIL).
+Checks fundamental or event tables fail-closed for:
+  1. Missing, null, date-only, or timezone-naive `available_at` provenance (ABSTAIN / FAIL).
   2. Impossible retroactive availability (`available_at < period_end`).
-  3. Direct look-ahead leakage (`signal_time < available_at`).
-  4. Intraday EDGAR propagation buffer violations (SEC web availability typically lags
-     filing acceptance by 1–3+ minutes; configurable buffer defaults to 5 minutes).
+  3. Direct look-ahead leakage (`signal_time < available_at` and `signal_time < filing_accepted_at`).
+  4. Configurable policy EDGAR propagation buffer violations (defaults to 5 minutes;
+     policy heuristic motivated by SEC Webmaster FAQ 1-3+ min web dissemination lag).
   5. Unversioned restatement collisions (multiple conflicting values for the same
      `(entity, period_end, metric)` at identical `available_at`).
 """
@@ -19,16 +19,20 @@ import pandas as pd
 from automorphic_pit.schema import AuditSeverity, Finding
 
 
-def _has_timezone_info(raw_series: pd.Series) -> bool:
+def _inspect_timestamp_hygiene(raw_series: pd.Series) -> tuple[bool, bool]:
+    """Return (has_naive_intraday, has_date_only) on non-null timestamp strings."""
     non_null = raw_series.dropna().astype(str).str.strip()
+    non_null = non_null[non_null != ""]
     if non_null.empty:
-        return True
-    # Date-only strings (YYYY-MM-DD) are checked separately; intraday strings should carry Z or +/-HH:MM
+        return False, False
     intraday = non_null[non_null.str.contains(":", regex=False)]
-    if intraday.empty:
-        return True
-    has_tz = intraday.str.contains(r"(?:Z|[+-]\d{2}:?\d{2})$", regex=True)
-    return bool(has_tz.all())
+    date_only = non_null[~non_null.str.contains(":", regex=False)]
+    has_naive_intraday = False
+    if not intraday.empty:
+        has_tz = intraday.str.contains(r"(?:Z|[+-]\d{2}:?\d{2})$", regex=True)
+        has_naive_intraday = not bool(has_tz.all())
+    has_date_only = not date_only.empty
+    return has_naive_intraday, has_date_only
 
 
 def audit_bitemporal(
@@ -42,12 +46,17 @@ def audit_bitemporal(
     metric_col: str | None = "metric",
     value_col: str | None = "value",
     propagation_lag_minutes: int = 5,
+    allow_date_only_available_at: bool = False,
 ) -> tuple[list[Finding], dict[str, Any]]:
-    """Audit a bi-temporal fundamental or event table for look-ahead bias."""
+    """Audit a bi-temporal fundamental or event table for look-ahead bias (fail-closed)."""
     findings: list[Finding] = []
+    checks_executed: list[str] = []
+    checks_skipped: list[str] = []
     meta: dict[str, Any] = {
         "row_count": len(df),
         "propagation_lag_minutes": propagation_lag_minutes,
+        "checks_executed": checks_executed,
+        "checks_skipped": checks_skipped,
     }
 
     if df.empty:
@@ -75,8 +84,10 @@ def audit_bitemporal(
         )
         return findings, meta
 
-    # Timezone hygiene check on intraday strings before UTC normalization
-    if not _has_timezone_info(df[available_at_col]):
+    # Timestamp hygiene check before UTC normalization
+    naive_avail, date_only_avail = _inspect_timestamp_hygiene(df[available_at_col])
+    checks_executed.append("available_at_timestamp_hygiene")
+    if naive_avail:
         findings.append(
             Finding(
                 check="bitemporal",
@@ -85,6 +96,19 @@ def audit_bitemporal(
                 message=(
                     f"Column `{available_at_col}` contains timezone-naive intraday timestamps; "
                     "explicit UTC/offset timezone is required to prevent ET/UTC alignment leaks."
+                ),
+            )
+        )
+    if date_only_avail and not allow_date_only_available_at:
+        findings.append(
+            Finding(
+                check="bitemporal",
+                severity=AuditSeverity.ABSTAIN,
+                code="DATE_ONLY_AVAILABLE_AT",
+                message=(
+                    f"Column `{available_at_col}` contains date-only values (YYYY-MM-DD) without "
+                    "intraday time or timezone; parsing date-only values as 00:00:00Z risks "
+                    "same-day look-ahead leakage (fail-closed abstention)."
                 ),
             )
         )
@@ -104,12 +128,14 @@ def audit_bitemporal(
 
     # 1. available_at < period_end check
     if period_end_col in df.columns:
+        checks_executed.append("period_end_monotonicity")
         pend = pd.to_datetime(df[period_end_col], errors="coerce", utc=True)
         valid_pair = avail.notna() & pend.notna()
         retro = valid_pair & (avail < pend)
         n_retro = int(retro.sum())
         if n_retro > 0:
-            sample = df.loc[retro].head(5).to_dict(orient="records")
+            # Redacted evidence: row indices only (no raw proprietary payload values)
+            bad_indices = [str(i) for i in df.index[retro][:5]]
             findings.append(
                 Finding(
                     check="bitemporal",
@@ -119,22 +145,28 @@ def audit_bitemporal(
                         f"Found {n_retro} row(s) where `{available_at_col}` precedes "
                         f"`{period_end_col}` (impossible retroactive availability)."
                     ),
-                    evidence={"violation_rows": n_retro, "sample": sample},
+                    evidence={"violation_rows": n_retro, "sample_row_indices": bad_indices},
                 )
             )
     else:
+        checks_skipped.append("period_end_monotonicity")
         findings.append(
             Finding(
                 check="bitemporal",
-                severity=AuditSeverity.WARN,
+                severity=AuditSeverity.ABSTAIN,
                 code="MISSING_PERIOD_END_COLUMN",
-                message=f"Column `{period_end_col}` not present; skipped period-end monotonicity check.",
+                message=(
+                    f"Column `{period_end_col}` not present; skipped period-end monotonicity check "
+                    "(fail-closed abstention)."
+                ),
             )
         )
 
-    # 2. signal_time < available_at look-ahead check
+    # 2. signal_time causality & EDGAR acceptance checks
     if signal_time_col and signal_time_col in df.columns:
-        if not _has_timezone_info(df[signal_time_col]):
+        checks_executed.append("signal_vs_available_causality")
+        naive_sig, date_only_sig = _inspect_timestamp_hygiene(df[signal_time_col])
+        if naive_sig:
             findings.append(
                 Finding(
                     check="bitemporal",
@@ -146,7 +178,33 @@ def audit_bitemporal(
                     ),
                 )
             )
+        if date_only_sig and not allow_date_only_available_at:
+            findings.append(
+                Finding(
+                    check="bitemporal",
+                    severity=AuditSeverity.ABSTAIN,
+                    code="DATE_ONLY_SIGNAL_TIME",
+                    message=(
+                        f"Column `{signal_time_col}` contains date-only values without timezone; "
+                        "cannot certify intraday ordering against availability."
+                    ),
+                )
+            )
         sig = pd.to_datetime(df[signal_time_col], errors="coerce", utc=True)
+        null_sig = int(sig.isna().sum())
+        if null_sig > 0:
+            findings.append(
+                Finding(
+                    check="bitemporal",
+                    severity=AuditSeverity.ABSTAIN,
+                    code="NULL_OR_INVALID_SIGNAL_TIME",
+                    message=(
+                        f"Found {null_sig} row(s) with null or unparseable `{signal_time_col}`; "
+                        "cannot certify causality on unchecked rows (fail-closed abstention)."
+                    ),
+                    evidence={"null_signal_rows": null_sig},
+                )
+            )
         valid_sig = sig.notna() & avail.notna()
         leaks = valid_sig & (sig < avail)
         n_leaks = int(leaks.sum())
@@ -165,41 +223,82 @@ def audit_bitemporal(
                 )
             )
 
-        # 3. EDGAR web propagation lag buffer check (acceptance != instant public web availability)
-        if filing_accepted_col and filing_accepted_col in df.columns and propagation_lag_minutes > 0:
+        # 3. Direct acceptance causality & policy EDGAR propagation buffer check
+        if filing_accepted_col and filing_accepted_col in df.columns:
+            checks_executed.append("filing_acceptance_and_propagation_buffer")
             acc = pd.to_datetime(df[filing_accepted_col], errors="coerce", utc=True)
             valid_acc = sig.notna() & acc.notna()
-            lag_td = pd.Timedelta(minutes=propagation_lag_minutes)
-            # Violation if signal uses filing within [0, propagation_lag_minutes) after acceptance
-            too_fast = valid_acc & (sig >= acc) & ((sig - acc) < lag_td)
-            n_fast = int(too_fast.sum())
-            if n_fast > 0:
+
+            # 3a. Direct look-ahead BEFORE SEC even accepted the filing!
+            before_acc = valid_acc & (sig < acc)
+            n_before_acc = int(before_acc.sum())
+            if n_before_acc > 0:
+                worst_acc_leak = (acc[before_acc] - sig[before_acc]).max()
                 findings.append(
                     Finding(
                         check="bitemporal",
                         severity=AuditSeverity.FAIL,
-                        code="INSUFFICIENT_EDGAR_PROPAGATION_BUFFER",
+                        code="LOOKAHEAD_SIGNAL_BEFORE_FILING_ACCEPTANCE",
                         message=(
-                            f"Found {n_fast} intraday row(s) consuming `{filing_accepted_col}` "
-                            f"within {propagation_lag_minutes} minutes of SEC acceptance. "
-                            "Per SEC EDGAR FAQ, public web availability lags acceptance by 1–3+ min."
+                            f"Found {n_before_acc} row(s) where `{signal_time_col}` precedes "
+                            f"`{filing_accepted_col}` (max look-ahead: {worst_acc_leak})."
                         ),
                         evidence={
-                            "violation_rows": n_fast,
-                            "required_lag_minutes": propagation_lag_minutes,
+                            "violation_rows": n_before_acc,
+                            "max_lookahead": str(worst_acc_leak),
                         },
                     )
                 )
 
-    # 4. Unversioned restatement collision check
-    if (
-        entity_col in df.columns
-        and period_end_col in df.columns
+            # 3b. Policy propagation buffer after acceptance (e.g., 5 minutes)
+            if propagation_lag_minutes > 0:
+                lag_td = pd.Timedelta(minutes=propagation_lag_minutes)
+                too_fast = valid_acc & (sig >= acc) & ((sig - acc) < lag_td)
+                n_fast = int(too_fast.sum())
+                if n_fast > 0:
+                    findings.append(
+                        Finding(
+                            check="bitemporal",
+                            severity=AuditSeverity.FAIL,
+                            code="INSUFFICIENT_EDGAR_PROPAGATION_BUFFER",
+                            message=(
+                                f"Found {n_fast} intraday row(s) consuming `{filing_accepted_col}` "
+                                f"within the {propagation_lag_minutes}-minute policy buffer after SEC "
+                                "acceptance (SEC FAQ notes 1-3+ min web dissemination lag)."
+                            ),
+                            evidence={
+                                "violation_rows": n_fast,
+                                "required_lag_minutes": propagation_lag_minutes,
+                            },
+                        )
+                    )
+        else:
+            checks_skipped.append("filing_acceptance_and_propagation_buffer")
+    else:
+        checks_skipped.append("signal_vs_available_causality")
+
+    # 4. Unversioned restatement collision check (fail-closed if entity key missing!)
+    if entity_col not in df.columns:
+        checks_skipped.append("unversioned_restatement_collision")
+        findings.append(
+            Finding(
+                check="bitemporal",
+                severity=AuditSeverity.ABSTAIN,
+                code="MISSING_ENTITY_KEY_FOR_RESTATEMENT_CHECK",
+                message=(
+                    f"Required entity key column `{entity_col}` is missing; cannot run "
+                    "unversioned restatement collision check (fail-closed abstention)."
+                ),
+            )
+        )
+    elif (
+        period_end_col in df.columns
         and metric_col
         and metric_col in df.columns
         and value_col
         and value_col in df.columns
     ):
+        checks_executed.append("unversioned_restatement_collision")
         tmp = df[[entity_col, period_end_col, metric_col, value_col]].copy()
         tmp["_avail"] = avail
         grp = tmp.groupby([entity_col, period_end_col, metric_col, "_avail"], dropna=False)[
@@ -220,6 +319,8 @@ def audit_bitemporal(
                     evidence={"collision_keys": len(collisions)},
                 )
             )
+    else:
+        checks_skipped.append("unversioned_restatement_collision")
 
     if not findings:
         findings.append(
@@ -227,7 +328,10 @@ def audit_bitemporal(
                 check="bitemporal",
                 severity=AuditSeverity.PASS,
                 code="BITEMPORAL_CHECK_PASSED",
-                message="All bi-temporal availability, causality, and propagation-buffer checks passed.",
+                message=(
+                    f"Executed bi-temporal checks passed ({', '.join(checks_executed)})."
+                    + (f" Skipped optional checks: {', '.join(checks_skipped)}." if checks_skipped else "")
+                ),
             )
         )
 

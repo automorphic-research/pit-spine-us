@@ -40,7 +40,7 @@ def main() -> None:
     print(ev.groupby("case_type")["case_id"].count().to_string())
     print()
 
-    # Demo 1: Bare-ticker panel spanning BBBY / DELL / ARM reuse + META legitimate rename
+    # Demo 1a: Bare-ticker panel spanning BBBY / DELL / ARM reuse clashes -> FAIL
     naive_panel = pd.DataFrame(
         {
             "date": [
@@ -50,18 +50,41 @@ def main() -> None:
                 "2020-06-01",
                 "2015-01-02",
                 "2024-06-03",
-                "2022-01-03",
-                "2025-01-02",
             ],
-            "ticker": ["BBBY", "BBBY", "DELL", "DELL", "ARM", "ARM", "META", "META"],
-            "close": [18.5, 9.2, 14.8, 49.5, 45.0, 125.0, 338.5, 599.2],
+            "ticker": ["BBBY", "BBBY", "DELL", "DELL", "ARM", "ARM"],
+            "close": [18.5, 9.2, 14.8, 49.5, 45.0, 125.0],
         }
     )
     rep_identity = run_price_panel_audit(naive_panel, evidence=evidence_csv)
-    print("=== 2. Demo A: Bare-Ticker Reuse Audit (BBBY / DELL / ARM vs. META control) ===")
+    print("=== 2. Demo A1: Bare-Ticker Reuse Audit (BBBY / DELL / ARM -> FAIL) ===")
     print(f"Overall verdict: {rep_identity.overall_status.value} | counts={rep_identity.counts}")
     for f in rep_identity.findings:
         print(f"  [{f.severity.value}] {f.code} | ticker={f.ticker} | entities={list(f.entity_ids)}")
+    print()
+
+    # Demo 1b: Genuine same-CIK corporate rename control (FB -> META, CIK 0001326801) -> PASS
+    rename_panel = pd.DataFrame(
+        {
+            "date": ["2020-01-02", "2022-05-02", "2022-07-01", "2025-01-02"],
+            "ticker": ["FB", "FB", "META", "META"],
+            "cik": ["0001326801", "0001326801", "0001326801", "0001326801"],
+            "close": [209.8, 211.1, 160.0, 599.2],
+        }
+    )
+    rename_map = pd.DataFrame(
+        {
+            "ticker": ["FB", "META"],
+            "cik": ["0001326801", "0001326801"],
+            "effective_start": ["2012-05-18", "2022-06-09"],
+            "effective_end": ["2022-06-08", "2026-12-31"],
+        }
+    )
+    rep_rename = run_price_panel_audit(rename_panel, entity_map=rename_map, evidence=evidence_csv)
+    print("=== 2b. Demo A2: Legitimate Same-CIK Rename Control (FB -> META -> PASS) ===")
+    print(
+        f"Overall verdict: {rep_rename.overall_status.value} | "
+        f"renames={rep_rename.metadata.get('legitimate_renames_observed')}"
+    )
     print()
 
     # Demo 2: Survivor-only 12-stock 6-year panel

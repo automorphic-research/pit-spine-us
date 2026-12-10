@@ -36,6 +36,7 @@ def test_cli_exit_codes_and_ci_gate(tmp_path: Path) -> None:
     )
     assert cli_main(["audit-bitemporal", str(missing_avail), "--format", "json"]) == 2
     assert cli_main(["audit-bitemporal", str(missing_avail), "--allow-abstain"]) == 0
+    assert cli_main(["demo"]) == 0
 
 
 def test_mcp_server_protocol_and_tools(tmp_path: Path) -> None:

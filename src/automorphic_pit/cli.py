@@ -99,6 +99,12 @@ def main(argv: list[str] | None = None) -> int:
     # 6. mcp
     sub.add_parser("mcp", help="Start the read-only stdio MCP server for AI agents.")
 
+    # 7. demo (zero-setup built-in fixture demo for first-time visitors)
+    sub.add_parser(
+        "demo",
+        help="Run a zero-setup demo (BBBY FAIL, FB->META PASS, date-only available_at ABSTAIN).",
+    )
+
     args = parser.parse_args(argv)
 
     if args.command == "audit-prices":
@@ -159,6 +165,61 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "mcp":
         serve_stdio()
+        return 0
+
+    if args.command == "demo":
+        import pandas as pd
+
+        print("=== Automorphic PIT Built-In Demo (Zero Setup, 100% Local) ===\n")
+        # 1. BBBY reuse clash -> FAIL (exit 1)
+        bbby_df = pd.DataFrame(
+            {"date": ["2021-01-04", "2025-10-15"], "ticker": ["BBBY", "BBBY"], "close": [18.5, 9.2]}
+        )
+        r_fail = run_price_panel_audit(bbby_df, use_bundled_evidence=True)
+        print(f"1) Bare-ticker BBBY (2021..2025): {r_fail.overall_status.value} (exit {r_fail.exit_code()})")
+        for f in r_fail.findings:
+            if f.check == "identity_clash":
+                print(f"   [{f.severity.value}] {f.code}: {f.message}")
+
+        # 2. Legitimate same-CIK rename FB -> META -> PASS (exit 0)
+        rename_df = pd.DataFrame(
+            {
+                "date": ["2020-01-02", "2024-01-02"],
+                "ticker": ["FB", "META"],
+                "cik": ["0001326801", "0001326801"],
+            }
+        )
+        rename_map = pd.DataFrame(
+            {
+                "ticker": ["FB", "META"],
+                "cik": ["0001326801", "0001326801"],
+                "effective_start": ["2012-05-18", "2022-06-09"],
+                "effective_end": ["2022-06-08", "2026-12-31"],
+            }
+        )
+        r_pass = run_price_panel_audit(rename_df, entity_map=rename_map, use_bundled_evidence=True)
+        print(
+            f"\n2) Legitimate same-CIK rename FB->META (CIK 0001326801): "
+            f"{r_pass.overall_status.value} (exit {r_pass.exit_code()})"
+        )
+
+        # 3. Date-only available_at -> ABSTAIN (exit 2)
+        bt_df = pd.DataFrame(
+            {
+                "cik": ["0000320193"],
+                "period_end": ["2024-09-28"],
+                "available_at": ["2024-11-01"],
+                "signal_time": ["2024-11-01T14:00:00Z"],
+            }
+        )
+        r_abstain = run_bitemporal_audit(bt_df)
+        print(
+            f"\n3) Date-only available_at (ambiguous intraday boundary): "
+            f"{r_abstain.overall_status.value} (exit {r_abstain.exit_code()})"
+        )
+        for f in r_abstain.findings:
+            if f.severity.value != "PASS":
+                print(f"   [{f.severity.value}] {f.code}: {f.message}")
         return 0
 
     return 2

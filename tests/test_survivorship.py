@@ -36,15 +36,15 @@ def test_reference_universe_gap_fails_with_exact_date() -> None:
         }
     )
     findings, meta = audit_survivorship(prices, reference_universe_df=ref_universe)
-    assert meta["coverage_completeness"] == "verified_against_reference_universe"
+    assert meta["coverage_completeness"] == "verified_exact_date_ticker_against_reference_universe"
     assert any(f.code == "REFERENCE_UNIVERSE_COVERAGE_GAP" and f.severity == AuditSeverity.FAIL for f in findings)
 
 
 def test_complete_panel_with_terminated_names_passes() -> None:
     prices = pd.DataFrame(
         {
-            "date": ["2020-01-02", "2025-12-31", "2020-01-02", "2022-05-01"],
-            "ticker": ["AAPL", "AAPL", "DEAD1", "DEAD1"],
+            "date": ["2020-01-02", "2021-06-30", "2025-12-31", "2020-01-02", "2021-06-30", "2022-05-01"],
+            "ticker": ["AAPL", "AAPL", "AAPL", "DEAD1", "DEAD1", "DEAD1"],
         }
     )
     ref_universe = pd.DataFrame(

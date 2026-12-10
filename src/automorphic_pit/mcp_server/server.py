@@ -1,11 +1,14 @@
-"""Zero-dependency read-only MCP (JSON-RPC 2.0 stdio) server for Automorphic PIT.
+"""Stdlib JSON-RPC 2.0 read-only MCP server for Automorphic PIT.
 
 Allows AI coding and research agents (Claude Code, Codex CLI, Cursor, etc.) to
-run deterministic, fail-closed PIT and identity-clash audits locally without
-outbound network calls or external telemetry.
+run deterministic, fail-closed PIT and identity-clash audits locally.
 
 Honest boundary:
-  - Enforces deterministic data-layer guardrails on local CSV/Parquet files.
+  - The MCP transport uses Python stdlib only (package runtime depends on pandas).
+  - The server makes no outbound network calls itself, but returns structured audit JSON
+    to the connected AI client/host (which may transmit tool outputs to a remote LLM).
+  - Violation evidence is redacted by default; validate workflows on public/synthetic
+    fixtures before pointing an external LLM host at proprietary local tables.
   - Cannot prevent look-ahead leakage originating from an LLM's own pretraining memory.
 """
 
@@ -23,7 +26,7 @@ from automorphic_pit.auditor.ci_gate import (
 from automorphic_pit.schema import normalize_ticker
 
 SERVER_NAME = "automorphic-pit"
-SERVER_VERSION = "0.1.0"
+SERVER_VERSION = "0.1.1"
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS_SPEC: list[dict[str, Any]] = [

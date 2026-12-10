@@ -79,11 +79,7 @@ def audit_survivorship(
             "n_tickers": n_tickers,
             "n_terminated": n_terminated,
             "dead_name_ratio": round(dead_ratio, 6),
-            "coverage_completeness": (
-                "verified_against_reference_universe"
-                if reference_universe_df is not None
-                else "unverified_without_reference_universe"
-            ),
+            "coverage_completeness": "unverified_without_reference_universe",
         }
     )
 
@@ -158,67 +154,92 @@ def audit_survivorship(
                         )
                     )
 
-    # 3. Exact recall audit when a point-in-time reference universe table is provided
-    if reference_universe_df is not None and not reference_universe_df.empty:
-        ref_cols = {"as_of_date", ticker_col}
-        if not ref_cols.issubset(set(reference_universe_df.columns)):
+    # 3. Exact date-level (as_of_date, ticker) recall audit when a reference universe is provided
+    if reference_universe_df is not None:
+        if reference_universe_df.empty:
+            meta["coverage_completeness"] = "unverified_empty_reference_universe"
             findings.append(
                 Finding(
                     check="survivorship",
                     severity=AuditSeverity.ABSTAIN,
-                    code="REFERENCE_UNIVERSE_MISSING_COLUMNS",
-                    message=f"Reference universe must contain columns {sorted(ref_cols)}.",
+                    code="EMPTY_REFERENCE_UNIVERSE",
+                    message=(
+                        "Provided reference universe table is empty; cannot verify historical "
+                        "constituent recall (fail-closed abstention)."
+                    ),
                 )
             )
         else:
-            ref = reference_universe_df.copy()
-            ref["_asof"] = pd.to_datetime(ref["as_of_date"], errors="coerce", utc=False)
-            ref["_ticker"] = ref[ticker_col].map(normalize_ticker)
-            ref = ref[ref["_asof"].notna() & (ref["_ticker"] != "")]
-
-            panel_spans = df.groupby("_ticker")["_date"].agg(["min", "max"])
-            worst_missing_pct = 0.0
-            worst_date: str | None = None
-            worst_missing_sample: list[str] = []
-
-            for asof_dt, grp in ref.groupby("_asof"):
-                req_tkrs = sorted(set(grp["_ticker"]))
-                missing_tkrs = []
-                for t in req_tkrs:
-                    if t not in panel_spans.index:
-                        missing_tkrs.append(t)
-                    else:
-                        tmin = panel_spans.loc[t, "min"]
-                        tmax = panel_spans.loc[t, "max"]
-                        if not (tmin <= asof_dt <= tmax):
-                            missing_tkrs.append(t)
-                miss_pct = len(missing_tkrs) / len(req_tkrs) if req_tkrs else 0.0
-                if miss_pct > worst_missing_pct:
-                    worst_missing_pct = miss_pct
-                    worst_date = asof_dt.strftime("%Y-%m-%d")
-                    worst_missing_sample = missing_tkrs[:15]
-
-            meta["reference_universe_worst_missing_pct"] = round(worst_missing_pct, 6)
-            meta["reference_universe_worst_date"] = worst_date
-            if worst_missing_pct > 0.0:
+            ref_cols = {"as_of_date", ticker_col}
+            if not ref_cols.issubset(set(reference_universe_df.columns)):
+                meta["coverage_completeness"] = "unverified_invalid_reference_universe"
                 findings.append(
                     Finding(
                         check="survivorship",
-                        severity=AuditSeverity.FAIL,
-                        code="REFERENCE_UNIVERSE_COVERAGE_GAP",
-                        conflict_start=worst_date,
-                        conflict_end=worst_date,
-                        message=(
-                            f"Panel misses {worst_missing_pct:.2%} of historical reference "
-                            f"universe constituents on {worst_date} (sample: {worst_missing_sample})."
-                        ),
-                        evidence={
-                            "worst_date": worst_date,
-                            "worst_missing_pct": round(worst_missing_pct, 6),
-                            "missing_sample": worst_missing_sample,
-                        },
+                        severity=AuditSeverity.ABSTAIN,
+                        code="REFERENCE_UNIVERSE_MISSING_COLUMNS",
+                        message=f"Reference universe must contain columns {sorted(ref_cols)}.",
                     )
                 )
+            else:
+                ref = reference_universe_df.copy()
+                ref["_asof"] = pd.to_datetime(ref["as_of_date"], errors="coerce", utc=False)
+                ref["_ticker"] = ref[ticker_col].map(normalize_ticker)
+                ref = ref[ref["_asof"].notna() & (ref["_ticker"] != "")]
+
+                if ref.empty:
+                    meta["coverage_completeness"] = "unverified_empty_reference_universe"
+                    findings.append(
+                        Finding(
+                            check="survivorship",
+                            severity=AuditSeverity.ABSTAIN,
+                            code="EMPTY_REFERENCE_UNIVERSE",
+                            message=(
+                                "Reference universe has zero valid (as_of_date, ticker) rows after "
+                                "parsing; fail-closed abstention."
+                            ),
+                        )
+                    )
+                else:
+                    meta["coverage_completeness"] = "verified_exact_date_ticker_against_reference_universe"
+                    panel_pairs: set[tuple[pd.Timestamp, str]] = set(
+                        zip(df["_date"].dt.normalize(), df["_ticker"], strict=False)
+                    )
+                    worst_missing_pct = 0.0
+                    worst_date: str | None = None
+                    worst_missing_sample: list[str] = []
+
+                    for asof_dt, grp in ref.groupby(ref["_asof"].dt.normalize()):
+                        req_tkrs = sorted(set(grp["_ticker"]))
+                        missing_tkrs = [t for t in req_tkrs if (asof_dt, t) not in panel_pairs]
+                        miss_pct = len(missing_tkrs) / len(req_tkrs) if req_tkrs else 0.0
+                        if miss_pct > worst_missing_pct:
+                            worst_missing_pct = miss_pct
+                            worst_date = asof_dt.strftime("%Y-%m-%d")
+                            worst_missing_sample = missing_tkrs[:15]
+
+                    meta["reference_universe_worst_missing_pct"] = round(worst_missing_pct, 6)
+                    meta["reference_universe_worst_date"] = worst_date
+                    if worst_missing_pct > 0.0:
+                        findings.append(
+                            Finding(
+                                check="survivorship",
+                                severity=AuditSeverity.FAIL,
+                                code="REFERENCE_UNIVERSE_COVERAGE_GAP",
+                                conflict_start=worst_date,
+                                conflict_end=worst_date,
+                                message=(
+                                    f"Panel lacks exact-date rows for {worst_missing_pct:.2%} of "
+                                    f"reference universe constituents on {worst_date} "
+                                    f"(sample: {worst_missing_sample})."
+                                ),
+                                evidence={
+                                    "worst_date": worst_date,
+                                    "worst_missing_pct": round(worst_missing_pct, 6),
+                                    "missing_sample": worst_missing_sample,
+                                },
+                            )
+                        )
 
     if not findings:
         findings.append(

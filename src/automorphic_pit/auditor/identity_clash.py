@@ -79,18 +79,87 @@ def _audit_with_entity_map(
         if len(tickers) > 1:
             meta["legitimate_renames_observed"].append({"entity_id": ent, "tickers": tickers})
 
-    # 2. Detect ticker reuse (same ticker mapped to >1 distinct entity_id)
+    # 2. Validate ALL tickers present in entity_map (including single-entity mappings!)
     for tkr, grp in emap.groupby("_ticker"):
         entities = sorted(set(grp["_entity"]))
-        if len(entities) <= 1:
-            continue
-
         tkr_prices = prices[prices["_ticker"] == tkr]
         if tkr_prices.empty:
             continue
 
         p_min = tkr_prices["_date"].min()
         p_max = tkr_prices["_date"].max()
+
+        # Single-entity map still MUST validate entity_col match and [effective_start, effective_end]
+        if len(entities) == 1:
+            expected_ent = entities[0]
+            if prices_has_entity:
+                tkr_prices_ent = tkr_prices[entity_col].map(normalize_cik)
+                if (tkr_prices_ent == "").any():
+                    findings.append(
+                        Finding(
+                            check="identity_clash",
+                            severity=AuditSeverity.ABSTAIN,
+                            code="MISSING_ENTITY_ID_ON_MAPPED_TICKER",
+                            ticker=tkr,
+                            entity_ids=(expected_ent,),
+                            conflict_start=_fmt_date(p_min),
+                            conflict_end=_fmt_date(p_max),
+                            message=(
+                                f"Mapped ticker {tkr} contains blank `{entity_col}` values in prices; "
+                                "cannot verify entity assignment."
+                            ),
+                        )
+                    )
+                else:
+                    bad_ent = int((tkr_prices_ent != expected_ent).sum())
+                    if bad_ent > 0:
+                        findings.append(
+                            Finding(
+                                check="identity_clash",
+                                severity=AuditSeverity.FAIL,
+                                code="ENTITY_ID_MAP_MISMATCH",
+                                ticker=tkr,
+                                entity_ids=(expected_ent,),
+                                conflict_start=_fmt_date(p_min),
+                                conflict_end=_fmt_date(p_max),
+                                message=(
+                                    f"Ticker {tkr} has {bad_ent} price row(s) whose `{entity_col}` "
+                                    f"contradicts entity map assignment {expected_ent}."
+                                ),
+                                evidence={"mismatch_rows": bad_ent},
+                            )
+                        )
+            if has_intervals:
+                interval_records = grp.sort_values(by=["_start", "_end"], na_position="last").to_dict(
+                    orient="records"
+                )
+                out_of_bounds: list[pd.Timestamp] = []
+                for dt in tkr_prices["_date"].dropna():
+                    in_any = any(
+                        (pd.isna(rec["_start"]) or dt >= rec["_start"])
+                        and (pd.isna(rec["_end"]) or dt <= rec["_end"])
+                        for rec in interval_records
+                    )
+                    if not in_any:
+                        out_of_bounds.append(dt)
+                if out_of_bounds:
+                    findings.append(
+                        Finding(
+                            check="identity_clash",
+                            severity=AuditSeverity.FAIL,
+                            code="ENTITY_MAP_DATE_OUT_OF_BOUNDS",
+                            ticker=tkr,
+                            entity_ids=(expected_ent,),
+                            conflict_start=_fmt_date(min(out_of_bounds)),
+                            conflict_end=_fmt_date(max(out_of_bounds)),
+                            message=(
+                                f"Ticker {tkr} has {len(out_of_bounds)} observation date(s) outside "
+                                f"the entity map validity interval(s) for {expected_ent}."
+                            ),
+                            evidence={"out_of_bounds_rows": len(out_of_bounds)},
+                        )
+                    )
+            continue
 
         # Case 2a: Entity map has no validity intervals -> bare ticker join is unbounded!
         if not has_intervals:
@@ -318,17 +387,14 @@ def _audit_with_sec_evidence(
         p_min = tkr_prices["_date"].min()
         p_max = tkr_prices["_date"].max()
 
-        # If prices already include entity_col and disambiguate cleanly, verify no unknown CIK
-        if prices_has_entity:
-            panel_ciks = {c for c in tkr_prices[entity_col].map(normalize_cik) if c}
-            if panel_ciks and (tkr_prices[entity_col].map(normalize_cik) != "").all():
-                continue
-
         # Parse predecessor termination anchor & successor anchor from evidence
         pred_rows = grp[grp["role"].isin(["predecessor_deregistration", "predecessor_termination"])]
         succ_rows = grp[grp["role"].isin(["successor_adoption", "successor_filing"])]
         pred_date = pred_rows["_filing_date"].min() if not pred_rows.empty else pd.NaT
         succ_date = succ_rows["_filing_date"].min() if not succ_rows.empty else pd.NaT
+        pred_ciks = set(pred_rows["_cik"])
+        succ_ciks = set(succ_rows["_cik"])
+        known_ciks = set(ciks)
 
         citations = [
             {
@@ -343,13 +409,105 @@ def _audit_with_sec_evidence(
             for r in grp.to_dict(orient="records")
         ]
 
-        # Clear cross-entity stitch: panel spans before predecessor anchor AND after successor
         spans_clash = (
             pd.notna(pred_date)
             and pd.notna(succ_date)
             and p_min <= pred_date
             and p_max >= succ_date
         )
+
+        # If prices include entity_col, NEVER blindly trust it: verify CIKs against SEC registry & eras!
+        if prices_has_entity:
+            norm_ents = tkr_prices[entity_col].map(normalize_cik)
+            if (norm_ents == "").any():
+                findings.append(
+                    Finding(
+                        check="identity_clash",
+                        severity=AuditSeverity.ABSTAIN,
+                        code="REUSED_TICKER_BLANK_ENTITY_ID",
+                        ticker=tkr,
+                        entity_ids=tuple(ciks),
+                        conflict_start=_fmt_date(p_min),
+                        conflict_end=_fmt_date(p_max),
+                        message=(
+                            f"Known reused US ticker {tkr} contains blank `{entity_col}` values; "
+                            "cannot verify entity separation."
+                        ),
+                        evidence={"sec_citations": citations},
+                    )
+                )
+                continue
+
+            panel_ciks = set(norm_ents.unique())
+            unknown_ciks = sorted(panel_ciks - known_ciks)
+            if unknown_ciks:
+                findings.append(
+                    Finding(
+                        check="identity_clash",
+                        severity=AuditSeverity.FAIL,
+                        code="UNRECOGNIZED_ENTITY_FOR_KNOWN_REUSED_TICKER",
+                        ticker=tkr,
+                        entity_ids=tuple(ciks),
+                        conflict_start=_fmt_date(p_min),
+                        conflict_end=_fmt_date(p_max),
+                        message=(
+                            f"Known reused ticker {tkr} carries `{entity_col}` value(s) "
+                            f"{unknown_ciks} not present in SEC reuse registry {ciks}."
+                        ),
+                        evidence={"unknown_ciks": unknown_ciks, "sec_citations": citations},
+                    )
+                )
+                continue
+
+            if spans_clash and len(panel_ciks) == 1:
+                only_cik = next(iter(panel_ciks))
+                findings.append(
+                    Finding(
+                        check="identity_clash",
+                        severity=AuditSeverity.FAIL,
+                        code="SINGLE_ENTITY_SPANS_KNOWN_REUSE_BOUNDARY",
+                        ticker=tkr,
+                        entity_ids=tuple(ciks),
+                        conflict_start=_fmt_date(pred_date),
+                        conflict_end=_fmt_date(succ_date),
+                        message=(
+                            f"Known reused ticker {tkr} assigns a single `{entity_col}` ({only_cik}) "
+                            f"across both predecessor (<= {_fmt_date(pred_date)}) and successor "
+                            f"(>= {_fmt_date(succ_date)}) eras."
+                        ),
+                        evidence={"assigned_cik": only_cik, "sec_citations": citations},
+                    )
+                )
+                continue
+
+            # Also verify predecessor CIK does not appear well after successor adoption, or vice versa
+            era_violation = False
+            if pd.notna(succ_date) and pred_ciks:
+                if ((norm_ents.isin(pred_ciks)) & (tkr_prices["_date"] >= succ_date)).any():
+                    era_violation = True
+            if pd.notna(pred_date) and succ_ciks:
+                if ((norm_ents.isin(succ_ciks)) & (tkr_prices["_date"] <= pred_date)).any():
+                    era_violation = True
+            if era_violation:
+                findings.append(
+                    Finding(
+                        check="identity_clash",
+                        severity=AuditSeverity.FAIL,
+                        code="ENTITY_ERA_CONTRADICTION",
+                        ticker=tkr,
+                        entity_ids=tuple(ciks),
+                        conflict_start=_fmt_date(p_min),
+                        conflict_end=_fmt_date(p_max),
+                        message=(
+                            f"Known reused ticker {tkr} assigns predecessor/successor `{entity_col}` "
+                            "to dates contradicting SEC filing anchors."
+                        ),
+                        evidence={"sec_citations": citations},
+                    )
+                )
+            continue
+
+        # Clear cross-entity stitch: bare-ticker panel spans before predecessor anchor AND after successor
         if spans_clash:
             findings.append(
                 Finding(

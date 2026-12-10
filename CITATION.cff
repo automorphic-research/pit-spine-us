@@ -8,7 +8,7 @@ authors:
     email: "automorphic.ops@gmail.com"
 repository-code: "https://github.com/automorphic-research/pit-spine-us"
 url: "https://automorphic-research.github.io"
-abstract: "Fail-closed US equity point-in-time (PIT) and ticker-reuse identity auditor with a clean-room SEC EDGAR public evidence registry (CC BY 4.0) and a zero-dependency read-only MCP server for AI research agents."
+abstract: "Fail-closed US equity point-in-time (PIT) and ticker-reuse identity auditor with curated SEC EDGAR public evidence (CC BY 4.0) and a stdlib read-only MCP server for AI research agents."
 keywords:
   - quantitative-finance
   - point-in-time
@@ -18,6 +18,6 @@ keywords:
   - backtesting
   - model-context-protocol
 license: MIT
-doi: "10.5281/zenodo.25014069"
-version: "0.1.0"
-date-released: "2026-12-09"
+doi: "10.5281/zenodo.25014068"
+version: "0.1.1"
+date-released: "2026-12-10"
