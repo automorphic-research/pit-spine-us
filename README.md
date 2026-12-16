@@ -1,5 +1,9 @@
 # `automorphic-pit` (`pit-spine-us`)
 
+![One ticker. Two different issuers.](cover.png)
+
+Run `pip install automorphic-pit==0.1.1` then `automorphic-pit demo`. [Explore publication timing in your browser](https://automorphic-research.github.io/daily-essence/fomc.html).
+
 [![CI](https://github.com/automorphic-research/pit-spine-us/actions/workflows/ci.yml/badge.svg)](https://github.com/automorphic-research/pit-spine-us/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/automorphic-pit)](https://pypi.org/project/automorphic-pit/)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25014068.svg)](https://doi.org/10.5281/zenodo.25014068)
