@@ -560,6 +560,51 @@ def _audit_with_sec_evidence(
     return findings, meta
 
 
+def _venue_findings(prices, mapping, ticker, entity, start, end):
+    """Compare explicit listing MICs only. Never infer MIC from an exchange name."""
+    def result(level, code, message):
+        return Finding(check="venue_mic", severity=level, code=code, message=message)
+
+    unknown = result(AuditSeverity.ABSTAIN, "MIC_UNKNOWN", "Missing or ambiguous listing MIC.")
+    if mapping is None or not {ticker, entity, start, end, "mic"} <= set(mapping):
+        return [unknown]
+    if not {entity, "mic"} <= set(prices):
+        return [unknown]
+    # Narrow supported set for this pilot. Unrecognized codes cannot prove a match.
+    supported = {"XNYS", "XNAS"}
+    ref = mapping.copy()
+    ref["_ticker"] = ref[ticker].map(normalize_ticker)
+    ref["_entity"] = ref[entity].map(normalize_cik)
+    ref["_start"] = _parse_dates(ref[start])
+    ref["_end"] = _parse_dates(ref[end])
+    groups = {key: group for key, group in ref.groupby(["_ticker", "_entity"])}
+    findings = {}
+    for symbol, cik, day, raw in prices[["_ticker", entity, "_date", "mic"]].itertuples(
+        index=False, name=None
+    ):
+        key = normalize_cik(cik)
+        group = groups.get((symbol, key))
+        actual = str(raw).strip().upper()
+        if not key or group is None or actual not in supported:
+            findings["unknown"] = unknown
+            continue
+        if group[["_start", "_end"]].isna().any().any() or (group["_start"] > group["_end"]).any():
+            findings["unknown"] = unknown
+            continue
+        active = group[(group["_start"] <= day) & (day <= group["_end"])]
+        expected = {str(x).strip().upper() for x in active["mic"]}
+        if len(expected) != 1 or not expected <= supported:
+            findings["unknown"] = unknown
+        elif actual not in expected:
+            findings["mismatch"] = result(
+                AuditSeverity.FAIL, "MIC_MISMATCH",
+                f"{symbol} {day.date()} listing MIC {actual} differs from {next(iter(expected))}.",
+            )
+    return list(findings.values()) or [
+        result(AuditSeverity.PASS, "MIC_MATCH", "All checked listing MICs agree.")
+    ]
+
+
 def audit_identity_clash(
     prices_df: pd.DataFrame,
     *,
@@ -658,9 +703,20 @@ def audit_identity_clash(
                 code="IDENTITY_CHECK_PASSED",
                 message=(
                     "No ticker-reuse clashes or entity mapping conflicts detected "
-                    "within checked scope."
+                    "within checked scope. Identity does not certify venue."
                 ),
             )
         )
 
+    requested = any(
+        frame is not None and {"mic", "exchange"}.intersection(frame.columns)
+        for frame in (prices, entity_map_df)
+    )
+    meta["venue_mic"] = "NOT_CHECKED"
+    if requested:
+        venue = _venue_findings(
+            prices, entity_map_df, ticker_col, entity_col, start_col, end_col
+        )
+        meta["venue_mic"] = [item.code for item in venue]
+        findings.extend(venue)
     return findings, meta
