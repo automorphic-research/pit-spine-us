@@ -4,6 +4,14 @@
 
 Run `pip install automorphic-pit==0.1.1` then `automorphic-pit demo`. [Explore publication timing in your browser](https://automorphic-research.github.io/daily-essence/fomc.html).
 
+## Read the verdicts separately
+
+The released demo above should show FAIL for bare BBBY across issuers, PASS for FB to META under one CIK, and ABSTAIN for date-only availability. These verdicts concern individual cases.
+
+**Source checkout only.** Identity PASS covers issuer continuity within the checked scope. Inspect all findings. A declared listing code of XNYS against XNAS for the same ticker, CIK and active date produces a separate `venue_mic` FAIL (`MIC_MISMATCH`). Matching supported codes pass. Missing, conflicting or unsupported codes yield ABSTAIN (`MIC_UNKNOWN`). Only XNYS and XNAS are supported.
+
+A `mic` or `exchange` column on either side requests the check. Supply explicit `mic` on both sides. Exchange names are never converted. With neither column the venue is unchecked. This comparison cannot verify execution venue or actual listing history.
+
 [![CI](https://github.com/automorphic-research/pit-spine-us/actions/workflows/ci.yml/badge.svg)](https://github.com/automorphic-research/pit-spine-us/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/automorphic-pit)](https://pypi.org/project/automorphic-pit/)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25014068.svg)](https://doi.org/10.5281/zenodo.25014068)
